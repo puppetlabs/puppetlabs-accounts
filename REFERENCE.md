@@ -474,7 +474,8 @@ Default value: `'/bin/bash'`
 
 Data type: `Optional[Stdlib::Unixpath]`
 
-Custom location for ssh public key file.
+Custom location for ssh public key file. A `%s` in the path is replaced
+with the user name, e.g. '/var/lib/ssh/%s/authorized_keys'.
 
 Default value: `undef`
 

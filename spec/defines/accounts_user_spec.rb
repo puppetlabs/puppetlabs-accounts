@@ -94,6 +94,25 @@ describe 'accounts::user' do
           it { is_expected.to contain_file("#{params[:home]}/.ssh") }
         end
 
+        describe 'with purge_sshkeys' do
+          let(:params) { { purge_sshkeys: true } }
+
+          it { is_expected.to contain_user(title).with(purge_ssh_keys: true) }
+
+          context 'with sshkey_custom_path set' do
+            let(:params) { super().merge(sshkey_custom_path: '/var/lib/ssh/dan/authorized_keys') }
+
+            it { is_expected.to contain_user(title).with(purge_ssh_keys: ['/var/lib/ssh/dan/authorized_keys']) }
+          end
+
+          context 'with a templated sshkey_custom_path set' do
+            let(:params) { super().merge(sshkey_custom_path: '/var/lib/ssh/%s/authorized_keys') }
+
+            it { is_expected.to contain_file('/var/lib/ssh/dan/authorized_keys') }
+            it { is_expected.to contain_user(title).with(purge_ssh_keys: ['/var/lib/ssh/dan/authorized_keys']) }
+          end
+        end
+
         describe 'when locking users' do
           let(:params) { { 'locked' => true } }
 
