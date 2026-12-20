@@ -227,6 +227,27 @@ pp_cleanup = <<-PUPPETCODE
   }
 PUPPETCODE
 
+def lifecycle_pp(extra = '')
+  <<~PUPPETCODE
+    file { '/acctest':
+      ensure => directory,
+      before => Accounts::User['lifecycle'],
+    }
+    accounts::user { 'lifecycle':
+      uid              => 4321,
+      gid              => 4321,
+      comment          => 'Lifecycle User',
+      groups           => ['users'],
+      home             => '/acctest/lifecycle',
+      home_mode        => '0750',
+      shell            => '/bin/sh',
+      password_max_age => 90,
+      forward_content  => "lifecycle@example.com\\n",
+      #{extra}
+    }
+  PUPPETCODE
+end
+
 describe 'accounts::user define', unless: UNSUPPORTED_PLATFORMS.include?(os[:family]) do
   after(:all) do
     # Cleanup any files created to ensure tests can be ran multiple times
@@ -387,6 +408,149 @@ describe 'accounts::user define', unless: UNSUPPORTED_PLATFORMS.include?(os[:fam
 
       expect(user('sensitive_user')).to exist
       expect(user('sensitive_user')).to contain_password 'bar'
+    end
+  end
+
+  describe 'lifecycle' do
+    key_one = "'ssh-rsa #{test_key} lifecycle@one'"
+    key_two = %('from="192.0.2.1",no-pty ecdsa-sha2-nistp256 #{ecdsa_test_key} lifecycle@two')
+
+    after(:all) do
+      apply_manifest(<<~PUPPETCODE, catch_failures: true)
+        accounts::user { ['lifecycle', 'keypath']: ensure => absent }
+        file { '/acctest':
+          ensure => absent,
+          force  => true,
+        }
+      PUPPETCODE
+    end
+
+    describe 'creating a user' do
+      it 'manages the user and its primary group idempotently' do
+        pp = lifecycle_pp("sshkeys => [#{key_one}, #{key_two}],")
+        apply_manifest(pp, catch_failures: true)
+        apply_manifest(pp, catch_changes: true)
+
+        expect(user('lifecycle')).to exist
+        expect(user('lifecycle')).to have_uid 4321
+        expect(user('lifecycle')).to belong_to_primary_group 'lifecycle'
+        expect(user('lifecycle')).to belong_to_group 'users'
+        expect(user('lifecycle')).to have_home_directory '/acctest/lifecycle'
+        expect(user('lifecycle')).to have_login_shell '/bin/sh'
+        expect(user('lifecycle').maximum_days_between_password_change).to eq 90
+        expect(run_shell('getent passwd lifecycle').stdout.split(':')[4]).to eq 'Lifecycle User'
+        expect(group('lifecycle')).to have_gid 4321
+      end
+
+      it 'manages the home directory and dotfiles' do
+        expect(file('/acctest/lifecycle')).to be_directory
+        expect(file('/acctest/lifecycle')).to be_mode 750
+        expect(file('/acctest/lifecycle')).to be_owned_by 'lifecycle'
+        expect(file('/acctest/lifecycle')).to be_grouped_into 'lifecycle'
+        expect(file('/acctest/lifecycle/.vim')).to be_directory
+        expect(file('/acctest/lifecycle/.forward')).to be_mode 644
+        expect(file('/acctest/lifecycle/.forward').content).to eq "lifecycle@example.com\n"
+      end
+
+      it 'manages the ssh keys' do
+        expect(file('/acctest/lifecycle/.ssh')).to be_directory
+        expect(file('/acctest/lifecycle/.ssh')).to be_mode 700
+        expect(file('/acctest/lifecycle/.ssh')).to be_owned_by 'lifecycle'
+        expect(file('/acctest/lifecycle/.ssh/authorized_keys')).to be_mode 600
+        expect(file('/acctest/lifecycle/.ssh/authorized_keys')).to be_owned_by 'lifecycle'
+        content = file('/acctest/lifecycle/.ssh/authorized_keys').content
+        expect(content).to match %r{^ssh-rsa #{Regexp.escape(test_key)} lifecycle_ssh-rsa_lifecycle@one_\h{32}$}
+        expect(content).to match %r{^from="192\.0\.2\.1",no-pty ecdsa-sha2-nistp256 #{Regexp.escape(ecdsa_test_key)} lifecycle_ecdsa-sha2-nistp256_lifecycle@two_\h{32}$}
+      end
+
+      it 'restores the home directory mode' do
+        run_shell('chmod 0755 /acctest/lifecycle')
+        apply_manifest(lifecycle_pp("sshkeys => [#{key_one}, #{key_two}],"), catch_failures: true)
+        expect(file('/acctest/lifecycle')).to be_mode 750
+      end
+    end
+
+    describe 'updating a user' do
+      it 'sets the account expiry date', unless: os[:family] == 'solaris' do
+        pp = lifecycle_pp("sshkeys => [#{key_one}, #{key_two}], expiry => '2099-12-31',")
+        apply_manifest(pp, catch_failures: true)
+        apply_manifest(pp, catch_changes: true)
+
+        days = (Date.new(2099, 12, 31) - Date.new(1970, 1, 1)).to_i
+        expect(run_shell('getent shadow lifecycle').stdout.split(':')[7]).to eq days.to_s
+      end
+
+      it 'keeps ssh keys removed from sshkeys without purge_sshkeys' do
+        apply_manifest(lifecycle_pp("sshkeys => [#{key_one}],"), catch_failures: true)
+        expect(file('/acctest/lifecycle/.ssh/authorized_keys').content).to match %r{lifecycle@two}
+      end
+
+      it 'purges ssh keys removed from sshkeys with purge_sshkeys' do
+        pp = lifecycle_pp("sshkeys => [#{key_one}], purge_sshkeys => true,")
+        apply_manifest(pp, catch_failures: true)
+        apply_manifest(pp, catch_changes: true)
+
+        content = file('/acctest/lifecycle/.ssh/authorized_keys').content
+        expect(content).to match %r{lifecycle@one}
+        expect(content).not_to match %r{lifecycle@two}
+      end
+
+      it 'removes unlisted groups with membership inclusive' do
+        run_shell('usermod -a -G adm lifecycle')
+        pp = lifecycle_pp("sshkeys => [#{key_one}], membership => 'inclusive',")
+        apply_manifest(pp, catch_failures: true)
+        apply_manifest(pp, catch_changes: true)
+
+        expect(user('lifecycle')).to belong_to_group 'users'
+        expect(user('lifecycle')).not_to belong_to_group 'adm'
+      end
+    end
+
+    describe 'removing a user' do
+      it 'removes the user, its group and home directory' do
+        pp = "accounts::user { 'lifecycle': ensure => absent, home => '/acctest/lifecycle' }"
+        apply_manifest(pp, catch_failures: true)
+        apply_manifest(pp, catch_changes: true)
+
+        expect(user('lifecycle')).not_to exist
+        expect(group('lifecycle')).not_to exist
+        expect(file('/acctest/lifecycle')).not_to exist
+      end
+    end
+
+    describe 'ssh keys in a custom path' do
+      it 'manages the key file with the given owner and group' do
+        pp = <<~PUPPETCODE
+          file { ['/acctest', '/acctest/keys']:
+            ensure => directory,
+            before => Accounts::User['keypath'],
+          }
+          accounts::user { 'keypath':
+            home               => '/acctest/keypath',
+            sshkey_custom_path => '/acctest/keys/%s',
+            sshkey_owner       => 'root',
+            sshkey_group       => 'root',
+            sshkeys            => ['ssh-rsa #{test_key} keypath@one'],
+          }
+        PUPPETCODE
+        apply_manifest(pp, catch_failures: true)
+        apply_manifest(pp, catch_changes: true)
+
+        expect(file('/acctest/keys/keypath')).to be_owned_by 'root'
+        expect(file('/acctest/keys/keypath')).to be_grouped_into 'root'
+        expect(file('/acctest/keys/keypath')).to be_mode 600
+        expect(file('/acctest/keys/keypath').content).to match %r{^ssh-rsa #{Regexp.escape(test_key)} keypath_ssh-rsa_keypath@one_\h{32}$}
+        expect(file('/acctest/keypath/.ssh/authorized_keys')).not_to exist
+      end
+
+      it 'removes the key file with the user' do
+        pp = "accounts::user { 'keypath': ensure => absent, home => '/acctest/keypath', sshkey_custom_path => '/acctest/keys/%s' }"
+        apply_manifest(pp, catch_failures: true)
+        apply_manifest(pp, catch_changes: true)
+
+        expect(user('keypath')).not_to exist
+        expect(file('/acctest/keys/keypath')).not_to exist
+      end
     end
   end
 end
