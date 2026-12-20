@@ -113,6 +113,25 @@ describe 'accounts::user' do
           end
 
           it { is_expected.to contain_file(params[:sshkey_custom_path]).with(mode: '0440') }
+          it { is_expected.not_to contain_exec("accounts: chmod 0440 #{params[:sshkey_custom_path]}") }
+
+          context 'with sshkeys' do
+            let(:params) { super().merge(sshkeys: ['ssh-rsa AAAAB3Nza...LiPk== dan@example1.net']) }
+
+            it { is_expected.to compile.with_all_deps }
+
+            it do
+              expect(subject).to contain_exec("accounts: chmod 0440 #{params[:sshkey_custom_path]}")
+                .with(command: ['chmod', '0440', params[:sshkey_custom_path]], refreshonly: true)
+                .that_subscribes_to("Accounts::Manage_keys[#{params[:sshkeys][0]} for dan]")
+            end
+          end
+        end
+
+        describe 'with sshkeys and the default sshkey mode' do
+          let(:params) { { sshkeys: ['ssh-rsa AAAAB3Nza...LiPk== dan@example1.net'] } }
+
+          it { is_expected.to have_exec_resource_count(0) }
         end
 
         describe 'with create_group set to false' do
