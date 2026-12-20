@@ -389,4 +389,20 @@ describe 'accounts::user define', unless: UNSUPPORTED_PLATFORMS.include?(os[:fam
       expect(user('sensitive_user')).to contain_password 'bar'
     end
   end
+
+  describe 'managehome false with a home in a non-standard location' do
+    after(:all) do
+      run_shell('userdel -r oddhome', expect_failures: true)
+    end
+
+    it 'does not change the home of an existing user' do
+      run_shell('useradd -m -d /var/lib/oddhome oddhome')
+      pp = "accounts::user { 'oddhome': managehome => false }"
+      apply_manifest(pp, catch_failures: true)
+      apply_manifest(pp, catch_changes: true)
+
+      expect(user('oddhome')).to have_home_directory '/var/lib/oddhome'
+      expect(file('/var/lib/oddhome')).to be_directory
+    end
+  end
 end
