@@ -34,6 +34,24 @@ describe 'accounts_ssh_authorized_keys_line_parser' do
   }
 
   it {
+    expect(subject).to run.with_params('no-port-forwarding,command="/usr/local/bin/ssh-wrapper.sh" ssh-rsa AAAA...== jane@example.net').and_return(
+      ['no-port-forwarding,command="/usr/local/bin/ssh-wrapper.sh"', 'ssh-rsa', 'AAAA...==', 'jane@example.net'],
+    )
+  }
+
+  it {
+    expect(subject).to run.with_params('command="/usr/bin/ssh-agent ecdsa-x y" ssh-ed25519 AAAA...== jane@example.net').and_return(
+      ['command="/usr/bin/ssh-agent ecdsa-x y"', 'ssh-ed25519', 'AAAA...==', 'jane@example.net'],
+    )
+  }
+
+  it {
+    expect(subject).to run.with_params('ssh-rsa AAAA...== ssh-backup key for host').and_return(
+      ['', 'ssh-rsa', 'AAAA...==', 'ssh-backup key for host'],
+    )
+  }
+
+  it {
     # rubocop:disable Layout/LineLength
     expect(subject).to run.with_params('command="rsync --server --sender -vlHogtpr --numeric-ids . /",from="192.168.1.1",no-port-forwarding,no-X11-forwarding,no-agent-forwarding ecdsa-sha2-nistp384 AAAA...= rsync backup').and_return(
       ['command="rsync --server --sender -vlHogtpr --numeric-ids . /",from="192.168.1.1",no-port-forwarding,no-X11-forwarding,no-agent-forwarding', 'ecdsa-sha2-nistp384', 'AAAA...=', 'rsync backup'],

@@ -18,7 +18,8 @@ pp_accounts_define = <<-PUPPETCODE
     'ssh-rsa #{test_key} vagrant',
     'command="/bin/echo Hello",from="myhost.example.com,192.168.1.1" ssh-rsa #{test_key} vagrant2',
     'ecdsa-sha2-nistp256 #{ecdsa_test_key} vagrant3',
-    'sk-ecdsa-sha2-nistp256@openssh.com #{ecdsa_sk_test_key} vagrant4'
+    'sk-ecdsa-sha2-nistp256@openssh.com #{ecdsa_sk_test_key} vagrant4',
+    'no-port-forwarding,command="/usr/local/bin/ssh-wrapper.sh" ssh-rsa #{test_key} vagrant5'
   ]
 
   accounts::user { 'hunner':
@@ -53,7 +54,8 @@ pp_with_managevim = <<-PUPPETCODE
     'ssh-rsa #{test_key} vagrant',
     'command="/bin/echo Hello",from="myhost.example.com,192.168.1.1" ssh-rsa #{test_key} vagrant2',
     'ecdsa-sha2-nistp256 #{ecdsa_test_key} vagrant3',
-    'sk-ecdsa-sha2-nistp256@openssh.com #{ecdsa_sk_test_key} vagrant4'
+    'sk-ecdsa-sha2-nistp256@openssh.com #{ecdsa_sk_test_key} vagrant4',
+    'no-port-forwarding,command="/usr/local/bin/ssh-wrapper.sh" ssh-rsa #{test_key} vagrant5'
   ]
 
   accounts::user { 'hunner':
@@ -256,6 +258,8 @@ describe 'accounts::user define', unless: UNSUPPORTED_PLATFORMS.include?(os[:fam
       expect(file('/test/hunner/.bash_profile').content).to match %r{Get the aliases and functions}
 
       expect(file('/test/hunner/.vim')).not_to exist
+
+      expect(file('/test/hunner/.ssh/authorized_keys').content).to match %r{^no-port-forwarding,command="/usr/local/bin/ssh-wrapper.sh" ssh-rsa #{Regexp.escape(test_key)} }
     end
   end
 

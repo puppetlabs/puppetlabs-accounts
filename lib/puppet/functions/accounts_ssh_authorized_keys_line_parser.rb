@@ -16,7 +16,10 @@ Puppet::Functions.create_function(:accounts_ssh_authorized_keys_line_parser) do
   end
 
   def accounts_ssh_authorized_keys_line_parser_string(str)
-    matched = str.match(%r{((sk-ssh-ed25519|sk-ecdsa-|ssh-|ecdsa-)[^\s]+)\s+([^\s]+)\s+(.*)$})
+    # Options precede the key type and never start with a key type prefix. A
+    # key type prefix inside a quoted option value, e.g.
+    # command="/usr/local/bin/ssh-wrapper", is not taken for the key type.
+    matched = str.match(%r{\A(?:((?!sk-ssh-ed25519|sk-ecdsa-|ssh-|ecdsa-)(?:[^"]|"(?:[^"\\]|\\.)*")*?)\s+)?((?:sk-ssh-ed25519|sk-ecdsa-|ssh-|ecdsa-)[^\s]+)\s+([^\s]+)\s+(.*)$})
 
     raise ArgumentError, "Wrong Keyline format! Got nil after applying regex to'#{str}'" unless matched
 
@@ -29,7 +32,6 @@ Puppet::Functions.create_function(:accounts_ssh_authorized_keys_line_parser) do
       raise ArgumentError, "Wrong Keyline format! Input: #{str}. Expected 4 elements after applying regex, got: #{output}"
     end
 
-    options = str[0, str.index(matched[0])].rstrip
-    [options, matched[1], matched[3], matched[4]]
+    matched.captures.map(&:to_s)
   end
 end
