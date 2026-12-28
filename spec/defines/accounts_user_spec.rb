@@ -94,6 +94,19 @@ describe 'accounts::user' do
           it { is_expected.to contain_file("#{params[:home]}/.ssh") }
         end
 
+        describe 'with managehome set to false' do
+          let(:params) { { managehome: false } }
+
+          it { is_expected.to contain_user(title).with(managehome: false, home: nil) }
+          it { is_expected.not_to contain_accounts__home_dir(user_vars[:dan_home]) }
+
+          context 'with home set' do
+            let(:params) { { managehome: false, home: '/var/home/dan' } }
+
+            it { is_expected.to contain_user(title).with(managehome: false, home: '/var/home/dan') }
+          end
+        end
+
         describe 'when locking users' do
           let(:params) { { 'locked' => true } }
 

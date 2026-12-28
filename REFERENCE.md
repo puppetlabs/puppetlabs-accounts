@@ -336,6 +336,9 @@ Specifies the path to the user's home directory.
 
 - Solaris, root user: '/'
 
+If managehome is false and home is not set, the home directory of an
+existing user is left unchanged.
+
 Default value: `undef`
 
 ##### <a name="-accounts--user--home_mode"></a>`home_mode`
