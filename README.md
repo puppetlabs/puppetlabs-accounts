@@ -24,6 +24,10 @@ This module works on many UNIX/Linux operating systems. It does not support conf
 
 ## Setup
 
+### Setup requirements
+
+SSH keys are managed with the `ssh_authorized_key` type from [puppetlabs/sshkeys_core](https://forge.puppet.com/modules/puppetlabs/sshkeys_core). The Puppet agent packages from Puppet include it, but some distribution packages of Puppet, such as Debian's, do not. With those, install `puppetlabs/sshkeys_core` on the server, e.g. in your Puppetfile, or catalogs fail with `Resource type 'Ssh_authorized_key' was not found`.
+
 ### Beginning with accounts
 
 Declare the `accounts::user` defined type for each local user you want to manage:
