@@ -82,6 +82,7 @@ hd_without_managehome = hd_defaults.merge(
   'accounts::user_list' => {
     'hunner' => {
       'managehome' => false,
+      'home' => '/test/hunner',
       'sshkeys' => [
         "ssh-rsa #{test_key} vagrant",
       ],
@@ -358,14 +359,16 @@ describe 'accounts invoke', unless: UNSUPPORTED_PLATFORMS.include?(os[:family]) 
     end
   end
 
-  describe 'warn for sshkeys without managehome' do
-    it 'creates groups of matching names, assigns non-matching group, ' \
-       'manages homedir, manages other properties, gives key, ' \
-       'makes dotfiles' do
+  describe 'sshkeys without managehome' do
+    it 'manages the keys in the existing home directory' do
+      run_shell('rm -rf /test/hunner/.ssh')
       set_hieradata(hd_without_managehome)
-      apply_manifest(pp_manifest, catch_failures: true) do |r|
-        expect(r.stderr).to match(%r{Warning:.*ssh keys were passed for user hunner})
-      end
+      apply_manifest(pp_manifest, catch_failures: true)
+      apply_manifest(pp_manifest, catch_changes: true)
+
+      expect(file('/test/hunner/.ssh/authorized_keys')).to be_file
+      expect(file('/test/hunner/.ssh/authorized_keys')).to be_owned_by 'hunner'
+      expect(file('/test/hunner/.ssh/authorized_keys').content).to match %r{^ssh-rsa #{Regexp.escape(test_key)} }
     end
   end
 

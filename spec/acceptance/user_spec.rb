@@ -37,8 +37,10 @@ PUPPETCODE
 pp_without_managehome = <<-PUPPETCODE
   accounts::user { 'hunner':
     managehome => false,
+    home       => '/test/hunner',
     sshkeys    => [
       'ssh-rsa #{test_key} vagrant',
+      'ecdsa-sha2-nistp256 #{ecdsa_test_key} vagrant3',
     ],
   }
 PUPPETCODE
@@ -259,11 +261,20 @@ describe 'accounts::user define', unless: UNSUPPORTED_PLATFORMS.include?(os[:fam
     end
   end
 
-  describe 'warn for sshkeys without managehome' do
-    it 'creates groups of matching names, assigns non-matching group, manages homedir, manages other properties, gives key, makes dotfiles' do
-      apply_manifest(pp_without_managehome, catch_failures: true) do |r|
-        expect(r.stderr).to match(%r{Warning:.*ssh keys were passed for user hunner})
-      end
+  describe 'sshkeys without managehome' do
+    it 'manages the keys in the existing home directory' do
+      run_shell('rm -rf /test/hunner/.ssh')
+      apply_manifest(pp_without_managehome, catch_failures: true)
+      apply_manifest(pp_without_managehome, catch_changes: true)
+
+      expect(file('/test/hunner/.ssh')).to be_directory
+      expect(file('/test/hunner/.ssh')).to be_owned_by 'hunner'
+      expect(file('/test/hunner/.ssh')).to be_mode 700
+      expect(file('/test/hunner/.ssh/authorized_keys')).to be_file
+      expect(file('/test/hunner/.ssh/authorized_keys')).to be_owned_by 'hunner'
+      expect(file('/test/hunner/.ssh/authorized_keys')).to be_mode 600
+      expect(file('/test/hunner/.ssh/authorized_keys').content).to match %r{^ssh-rsa #{Regexp.escape(test_key)} }
+      expect(file('/test/hunner/.ssh/authorized_keys').content).to match %r{^ecdsa-sha2-nistp256 #{Regexp.escape(ecdsa_test_key)} }
     end
   end
 

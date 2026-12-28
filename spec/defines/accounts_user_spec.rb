@@ -94,6 +94,24 @@ describe 'accounts::user' do
           it { is_expected.to contain_file("#{params[:home]}/.ssh") }
         end
 
+        describe 'with managehome set to false and sshkeys' do
+          let(:params) { { managehome: false, sshkeys: ['ssh-rsa AAAAB3Nza...LiPk== dan@example1.net'] } }
+          let(:key_title) { 'dan_ssh-rsa_dan@example1.net_1e44b207704970cf4acb3470331b0e5c' }
+
+          it { is_expected.to compile.with_all_deps }
+          it { is_expected.to contain_accounts__key_management("#{title}_key_management").that_requires("User[#{title}]") }
+          it { is_expected.to contain_ssh_authorized_key(key_title).with(user: title, target: nil) }
+          it { is_expected.not_to contain_file("#{user_vars[:dan_home]}/.ssh") }
+          it { is_expected.not_to contain_file("#{user_vars[:dan_home]}/.ssh/authorized_keys") }
+
+          context 'with sshkey_custom_path set' do
+            let(:params) { super().merge(sshkey_custom_path: '/var/lib/ssh/dan/authorized_keys') }
+
+            it { is_expected.to contain_file('/var/lib/ssh/dan/authorized_keys') }
+            it { is_expected.to contain_ssh_authorized_key(key_title).with(target: '/var/lib/ssh/dan/authorized_keys') }
+          end
+        end
+
         describe 'when locking users' do
           let(:params) { { 'locked' => true } }
 

@@ -386,7 +386,8 @@ Default value: `false`
 Data type: `Boolean`
 
 Specifies whether the user's home directory should be created when adding a
-user.
+user. If false, sshkeys are still managed, either in sshkey_custom_path or
+in ~/.ssh/authorized_keys of the user's existing home directory.
 
 Default value: `true`
 

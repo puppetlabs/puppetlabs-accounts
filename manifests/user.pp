@@ -105,7 +105,8 @@
 #
 # @param managehome
 #   Specifies whether the user's home directory should be created when adding a
-#   user.
+#   user. If false, sshkeys are still managed, either in sshkey_custom_path or
+#   in ~/.ssh/authorized_keys of the user's existing home directory.
 #
 # @param managevim
 #   Specifies whether or not the .vim folder should be created within the
@@ -342,21 +343,18 @@ define accounts::user (
         require            => Accounts::Home_dir[$_home],
       }
     } elsif $sshkeys != [] {
-      # We are not managing the user's home directory but we have specified a
-      # custom, non-home directory for the ssh keys.
-      if (($sshkey_custom_path != undef) and ($ensure == 'present')) {
-        accounts::key_management { "${name}_key_management":
-          ensure             => 'present',
-          user               => $name,
-          group              => $group,
-          sshkeys            => $sshkeys,
-          sshkey_owner       => $sshkey_owner,
-          sshkey_group       => $sshkey_group,
-          sshkey_mode        => $sshkey_mode,
-          sshkey_custom_path => $sshkey_custom_path,
-        }
-      } else {
-        warning("ssh keys were passed for user ${name} but managehome is set to false; not managing user ssh keys")
+      # We are not managing the user's home directory. The keys go to the
+      # custom path, or to ~/.ssh/authorized_keys in the existing home.
+      accounts::key_management { "${name}_key_management":
+        ensure             => 'present',
+        user               => $name,
+        group              => $group,
+        sshkeys            => $sshkeys,
+        sshkey_owner       => $sshkey_owner,
+        sshkey_group       => $sshkey_group,
+        sshkey_mode        => $sshkey_mode,
+        sshkey_custom_path => $sshkey_custom_path,
+        require            => User[$name],
       }
     }
   }

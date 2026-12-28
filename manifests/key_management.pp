@@ -29,7 +29,9 @@
 #   List of ssh keys to be added for this user in this directory.
 #
 # @param user_home
-#   Specifies the path to the user's home directory.
+#   Specifies the path to the user's home directory. If neither user_home nor
+#   sshkey_custom_path is set, the keys are managed in ~/.ssh/authorized_keys
+#   of the user's existing home directory.
 #
 # @api private
 #
@@ -54,15 +56,18 @@ define accounts::key_management (
   } elsif $user_home {
     $key_file = "${sshkey_dotdir}/authorized_keys"
   } else {
-    err('Either user_home or sshkey_custom_path must be specified')
+    # ssh_authorized_key uses ~/.ssh/authorized_keys of the existing home.
+    $key_file = undef
   }
 
   if $ensure == 'present' {
-    file { $key_file:
-      ensure => 'file',
-      owner  => $sshkey_owner,
-      group  => $sshkey_group,
-      mode   => $sshkey_mode,
+    if $key_file {
+      file { $key_file:
+        ensure => 'file',
+        owner  => $sshkey_owner,
+        group  => $sshkey_group,
+        mode   => $sshkey_mode,
+      }
     }
     if $user_home {
       file { $sshkey_dotdir:
@@ -74,8 +79,10 @@ define accounts::key_management (
     }
     if $sshkey_custom_path != undef {
       $sshkey_require = File[$key_file]
-    } else {
+    } elsif $user_home {
       $sshkey_require = File[$sshkey_dotdir]
+    } else {
+      $sshkey_require = undef
     }
     $sshkey_before = undef
   } else {

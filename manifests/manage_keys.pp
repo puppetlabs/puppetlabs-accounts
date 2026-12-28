@@ -2,7 +2,8 @@
 #   This resource manages ssh keys for a user.
 #
 # @param key_file
-#   Specifies the path of the ssh key file.
+#   Specifies the path of the ssh key file. Defaults to
+#   ~/.ssh/authorized_keys of key_owner.
 #
 # @param keyspec
 #   Specifies the content of the ssh key file.
@@ -19,11 +20,11 @@
 # @api private
 #
 define accounts::manage_keys (
-  Stdlib::Unixpath         $key_file,
-  String[1]                $keyspec,
-  Accounts::User::Name     $user,
-  Enum['absent','present'] $ensure    = 'present',
-  Accounts::User::Name     $key_owner = $user,
+  String[1]                  $keyspec,
+  Accounts::User::Name       $user,
+  Enum['absent','present']   $ensure    = 'present',
+  Optional[Stdlib::Unixpath] $key_file  = undef,
+  Accounts::User::Name       $key_owner = $user,
 ) {
   $key_def = accounts_ssh_authorized_keys_line_parser($keyspec)
   if (! $key_def) {
