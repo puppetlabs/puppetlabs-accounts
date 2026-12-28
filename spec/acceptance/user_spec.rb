@@ -389,4 +389,27 @@ describe 'accounts::user define', unless: UNSUPPORTED_PLATFORMS.include?(os[:fam
       expect(user('sensitive_user')).to contain_password 'bar'
     end
   end
+
+  describe 'purge_sshkeys with a templated sshkey_custom_path' do
+    it 'purges unmanaged keys from the expanded path' do
+      pp = <<-PUPPETCODE
+        file { ['/test', '/test/sshkeys']:
+          ensure => directory,
+          before => Accounts::User['purger'],
+        }
+        accounts::user { 'purger':
+          sshkey_custom_path => '/test/sshkeys/%s',
+          purge_sshkeys      => true,
+          sshkeys            => ['ssh-rsa #{test_key} managed'],
+        }
+      PUPPETCODE
+      apply_manifest(pp, catch_failures: true)
+      run_shell("echo 'ecdsa-sha2-nistp256 #{ecdsa_test_key} unmanaged' >> /test/sshkeys/purger")
+      apply_manifest(pp, catch_failures: true)
+      apply_manifest(pp, catch_changes: true)
+
+      expect(file('/test/sshkeys/purger').content).to match %r{^ssh-rsa #{Regexp.escape(test_key)} }
+      expect(file('/test/sshkeys/purger').content).not_to match %r{unmanaged}
+    end
+  end
 end

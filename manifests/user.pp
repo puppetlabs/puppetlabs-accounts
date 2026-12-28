@@ -147,7 +147,8 @@
 #   Manages the user shell.
 #
 # @param sshkey_custom_path
-#   Custom location for ssh public key file.
+#   Custom location for ssh public key file. A `%s` in the path is replaced
+#   with the user name, e.g. '/var/lib/ssh/%s/authorized_keys'.
 #
 # @param sshkey_group
 #   Specifies the group of the sshkey file
@@ -286,7 +287,7 @@ define accounts::user (
       default => $password,
     }
     $_purge_sshkeys = ($purge_sshkeys and $sshkey_custom_path != undef) ? {
-      true => [String($sshkey_custom_path)],
+      true => [$sshkey_custom_path.sprintf($name)],
       default => $purge_sshkeys,
     }
     $_shell = $locked ? {
