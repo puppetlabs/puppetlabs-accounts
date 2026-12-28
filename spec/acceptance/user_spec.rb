@@ -389,4 +389,27 @@ describe 'accounts::user define', unless: UNSUPPORTED_PLATFORMS.include?(os[:fam
       expect(user('sensitive_user')).to contain_password 'bar'
     end
   end
+
+  describe 'sshkey_mode on a custom key file' do
+    it 'keeps the mode when the keys are written' do
+      pp = <<-PUPPETCODE
+        file { ['/test', '/test/sshkeys']:
+          ensure => directory,
+          before => Accounts::User['keymode'],
+        }
+        accounts::user { 'keymode':
+          sshkey_custom_path => '/test/sshkeys/%s',
+          sshkey_owner       => 'root',
+          sshkey_group       => 'root',
+          sshkey_mode        => '0644',
+          sshkeys            => ['ssh-rsa #{test_key} keymode'],
+        }
+      PUPPETCODE
+      apply_manifest(pp, catch_failures: true)
+      apply_manifest(pp, catch_changes: true)
+
+      expect(file('/test/sshkeys/keymode')).to be_mode 644
+      expect(file('/test/sshkeys/keymode').content).to match %r{^ssh-rsa #{Regexp.escape(test_key)} }
+    end
+  end
 end

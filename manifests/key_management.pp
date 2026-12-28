@@ -109,5 +109,15 @@ define accounts::key_management (
         before    => $sshkey_before,
       }
     }
+
+    # ssh_authorized_key sets the key file to 0600 whenever it writes it.
+    if $ensure == 'present' and !(String($sshkey_mode) in ['600', '0600']) {
+      exec { "accounts: chmod ${sshkey_mode} ${key_file}":
+        command     => ['chmod', String($sshkey_mode), $key_file],
+        path        => ['/bin', '/usr/bin'],
+        refreshonly => true,
+        subscribe   => $sshkeys.map |$sshkey| { Accounts::Manage_keys["${sshkey} for ${user}"] },
+      }
+    }
   }
 }
